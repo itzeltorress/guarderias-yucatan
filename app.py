@@ -1,6 +1,8 @@
 """¿Dónde abrir primero una guardería en Yucatán?
 Proyecto final · Big Data · Universidad Marista de Mérida
 """
+from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -13,10 +15,25 @@ INTEGRANTES = ["Daniela Novelo", "Itzel Torres"]
 st.set_page_config(page_title="Guarderías en Yucatán", page_icon="🧸", layout="wide")
 
 
+BASE = Path(__file__).resolve().parent
+
+
+def ruta(nombre):
+    """Busca el CSV en data/ o junto a app.py, para que funcione como sea que se subió a GitHub."""
+    for p in [BASE / "data" / nombre, BASE / nombre, *BASE.rglob(nombre)]:
+        if p.exists():
+            return p
+    st.error(
+        f"No encuentro el archivo **{nombre}**. Revisen en GitHub que esté en la carpeta `data` "
+        "junto a `app.py`, o en la misma carpeta que `app.py`."
+    )
+    st.stop()
+
+
 @st.cache_data
 def cargar():
-    m = pd.read_csv("data/guarderias_municipios_yucatan.csv", dtype={"cve_mun": str})
-    g = pd.read_csv("data/guarderias_yucatan_denue.csv", dtype={"cve_mun": str})
+    m = pd.read_csv(ruta("guarderias_municipios_yucatan.csv"), dtype={"cve_mun": str})
+    g = pd.read_csv(ruta("guarderias_yucatan_denue.csv"), dtype={"cve_mun": str})
     return m, g
 
 
