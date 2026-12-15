@@ -12,7 +12,8 @@ import streamlit as st
 # ----------------------------------------------------------------------------
 INTEGRANTES = ["Daniela Novelo", "Itzel Torres"]
 
-st.set_page_config(page_title="Guarderías en Yucatán", page_icon="🧸", layout="wide")
+st.set_page_config(page_title="Guarderías en Yucatán", page_icon="🧸", layout="wide",
+                   initial_sidebar_state="expanded")
 
 BASE = Path(__file__).resolve().parent
 
@@ -88,27 +89,27 @@ st.success(
 # ----------------------------------------------------------------------------
 # Paso 1: escenario
 # ----------------------------------------------------------------------------
-st.header("① Cambia los supuestos")
-st.caption("¿La recomendación se sostiene si medimos la necesidad de otra forma?")
-c1, c2, c3, c4 = st.columns(4)
-edad = c1.radio("¿Qué niños necesitan guardería?", EDADES,
+sb = st.sidebar
+sb.header("① Cambia los supuestos")
+sb.caption("¿La recomendación se sostiene si medimos la necesidad de otra forma?")
+edad = sb.radio("¿Qué niños necesitan guardería?", EDADES,
                 help="Los niños de 3 a 5 años suelen ir al preescolar.")
-ajustar = c2.toggle("Solo niños con mamá que trabaja", value=True,
+ajustar = sb.toggle("Solo niños con mamá que trabaja", value=True,
                     help="Multiplica los niños por la tasa de participación laboral femenina del municipio.")
-sector = c3.radio("¿Qué guarderías ya existentes cuentan?", SECTORES,
+sector = sb.radio("¿Qué guarderías ya existentes cuentan?", SECTORES,
                   help="Por ejemplo, si el programa solo compite con las guarderías públicas.")
-excluir_metro = c4.toggle("Quitar la zona metropolitana de Mérida",
+excluir_metro = sb.toggle("Quitar la zona metropolitana de Mérida",
                           help="13 municipios del Decreto 165/2026. Sirve para ver la prioridad en el interior del estado.")
 
 # ----------------------------------------------------------------------------
 # Paso 2: simulador
 # ----------------------------------------------------------------------------
-st.header("② Simula abrir guarderías")
-st.caption("Abre una guardería en el municipio que elijas y mira quién se vuelve la siguiente prioridad.")
+sb.divider()
+sb.header("② Simula abrir guarderías")
+sb.caption("Abre una guardería en el municipio que elijas y mira quién se vuelve la siguiente prioridad.")
 
 df_previo = calcular(mun, edad, ajustar, sector, excluir_metro, st.session_state.nuevas)
-s1, s2, s3 = st.columns([2, 1, 1])
-donde = s1.selectbox("Municipio", df_previo.municipio.tolist(), index=0,
+donde = sb.selectbox("Municipio", df_previo.municipio.tolist(), index=0,
                      help="Por defecto aparece el municipio con mayor necesidad en este momento.")
 
 
@@ -120,12 +121,19 @@ def reiniciar():
     st.session_state.nuevas = {}
 
 
-s2.button("➕ Abrir una guardería aquí", on_click=abrir, args=(donde,), width="stretch", type="primary")
-s3.button("↺ Reiniciar simulación", on_click=reiniciar, width="stretch")
+sb.button("➕ Abrir una guardería aquí", on_click=abrir, args=(donde,), width="stretch", type="primary")
+sb.button("↺ Reiniciar simulación", on_click=reiniciar, width="stretch")
 
 nuevas = st.session_state.nuevas
 if nuevas:
-    st.write("**Guarderías nuevas simuladas:** " + ", ".join(f"{m} +{n}" for m, n in nuevas.items()))
+    sb.write("**Guarderías nuevas simuladas:** " + ", ".join(f"{m} +{n}" for m, n in nuevas.items()))
+
+sb.divider()
+sb.header("③ Ajusta la vista")
+mostrar_guard = sb.checkbox("Mostrar cada guardería en el mapa", value=True)
+top_n = sb.slider("Municipios en la gráfica", 5, 30, 10)
+sb.divider()
+sb.markdown("**Equipo:** " + ", ".join(INTEGRANTES))
 
 df = calcular(mun, edad, ajustar, sector, excluir_metro, nuevas)
 top = df.iloc[0]
@@ -133,7 +141,6 @@ top = df.iloc[0]
 # ----------------------------------------------------------------------------
 # Resultado del escenario
 # ----------------------------------------------------------------------------
-st.header("③ Resultado")
 es_base = edad == EDADES[0] and ajustar and sector == "Todas" and not excluir_metro and not nuevas
 podio = " → ".join(f"{i + 1}° {m}" for i, m in enumerate(df.municipio.head(3)))
 frase = (
@@ -147,30 +154,21 @@ elif top.municipio == "Kanasín":
 else:
     st.warning(f"🔄 **Cambia la prioridad.** " + frase)
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Prioridad número 1", top.municipio,
-          delta=None if top.municipio == "Kanasín" else "antes: Kanasín", delta_color="off")
-m2.metric("Niños en la demanda", f"{int(top.demanda):,}")
-m3.metric("Guarderías ahí", int(top.oferta),
-          delta=f"+{int(top.nuevas)} simuladas" if top.nuevas else None)
-m4.metric("Municipios sin guardería", f"{int((df.oferta == 0).sum())} de {len(df)}")
-
 # ----------------------------------------------------------------------------
 # Mapa y ranking
 # ----------------------------------------------------------------------------
 col_mapa, col_bar = st.columns([3, 2])
 
 with col_mapa:
-    st.subheader("Mapa de necesidad")
     fig_map = px.scatter_map(
         df, lat="lat", lon="lon", size="demanda", color="indice",
         color_continuous_scale="OrRd", size_max=40, zoom=6.6,
         center={"lat": 20.8, "lon": -89.0}, hover_name="municipio",
         hover_data={"demanda": ":,.0f", "oferta": True, "indice": ":,.1f", "lat": False, "lon": False},
         labels={"indice": "Índice", "demanda": "Niños (demanda)", "oferta": "Guarderías"},
-        height=520,
+        height=430,
     )
-    if st.checkbox("Mostrar cada guardería existente", value=True):
+    if mostrar_guard:
         filtro = {"Solo públicas": "Público", "Solo privadas": "Privado"}.get(sector)
         gg = guard if filtro is None else guard[guard.sector == filtro]
         fig_map.add_scattermap(
@@ -181,21 +179,28 @@ with col_mapa:
     fig_map.update_layout(margin=dict(l=0, r=0, t=0, b=0), map_style="carto-positron",
                           legend=dict(yanchor="bottom", y=0.01, xanchor="left", x=0.01))
     st.plotly_chart(fig_map, width="stretch")
-    st.caption("Cada círculo es un municipio (ubicado en su cabecera): más grande = más niños; más rojo = mayor necesidad.")
+    st.caption("Mapa: cada círculo es un municipio (ubicado en su cabecera): más grande = más niños; más rojo = mayor necesidad.")
 
 with col_bar:
-    top_n = st.slider("Municipios en la gráfica", 5, 30, 10)
     barras = df.head(top_n).iloc[::-1].copy()
     barras["tipo"] = ["Prioridad 1" if m == top.municipio else "Otros" for m in barras.municipio]
     fig_bar = px.bar(
         barras, x="indice", y="municipio", orientation="h", text="indice", color="tipo",
         color_discrete_map={"Prioridad 1": "#c0392b", "Otros": "#8a96a8"},
-        labels={"indice": "Niños por guardería (+1)", "municipio": "", "tipo": ""}, height=470,
+        labels={"indice": "Niños por guardería (+1)", "municipio": "", "tipo": ""}, height=430,
     )
     fig_bar.update_traces(texttemplate="%{text:,.0f}", textposition="outside", cliponaxis=False)
     fig_bar.update_layout(margin=dict(l=0, r=40, t=0, b=0), showlegend=False)
     fig_bar.update_xaxes(range=[0, barras["indice"].max() * 1.35])
     st.plotly_chart(fig_bar, width="stretch")
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Prioridad número 1", top.municipio,
+          delta=None if top.municipio == "Kanasín" else "antes: Kanasín", delta_color="off")
+m2.metric("Niños en la demanda", f"{int(top.demanda):,}")
+m3.metric("Guarderías ahí", int(top.oferta),
+          delta=f"+{int(top.nuevas)} simuladas" if top.nuevas else None)
+m4.metric("Municipios sin guardería", f"{int((df.oferta == 0).sum())} de {len(df)}")
 
 # ----------------------------------------------------------------------------
 # Comparador
