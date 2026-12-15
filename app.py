@@ -152,7 +152,7 @@ if es_base:
 elif top.municipio == "Kanasín":
     st.info("✅ **La recomendación se sostiene.** " + frase)
 else:
-    st.warning(f"🔄 **Cambia la prioridad.** " + frase)
+    st.info("🔄 **Cambia la prioridad.** " + frase)
 
 # ----------------------------------------------------------------------------
 # Mapa y ranking
@@ -173,7 +173,7 @@ with col_mapa:
         gg = guard if filtro is None else guard[guard.sector == filtro]
         fig_map.add_scattermap(
             lat=gg.latitud, lon=gg.longitud, mode="markers",
-            marker=dict(size=6, color="#1f4e79"), name="Guardería (DENUE)",
+            marker=dict(size=6, color="#12284C"), name="Guardería (DENUE)",
             text=gg.nom_estab + " · " + gg.sector, hoverinfo="text",
         )
     fig_map.update_layout(margin=dict(l=0, r=0, t=0, b=0), map_style="carto-positron",
@@ -186,7 +186,7 @@ with col_bar:
     barras["tipo"] = ["Prioridad 1" if m == top.municipio else "Otros" for m in barras.municipio]
     fig_bar = px.bar(
         barras, x="indice", y="municipio", orientation="h", text="indice", color="tipo",
-        color_discrete_map={"Prioridad 1": "#c0392b", "Otros": "#8a96a8"},
+        color_discrete_map={"Prioridad 1": "#1F5FA8", "Otros": "#A9B6C6"},
         labels={"indice": "Niños por guardería (+1)", "municipio": "", "tipo": ""}, height=430,
     )
     fig_bar.update_traces(texttemplate="%{text:,.0f}", textposition="outside", cliponaxis=False)
